@@ -1,9 +1,11 @@
 use advent_of_code_2026::read_input;
+use std::collections::HashSet;
 use std::error::Error;
 
 fn main() -> Result<(), Box<dyn Error>> {
     let input = read_input(3, 1)?;
     println!("Part 1: {}", part1(&input)?);
+    println!("Part 2: {}", part2(&input)?);
     Ok(())
 }
 
@@ -30,6 +32,33 @@ fn part1(map: &str) -> Result<String, Box<dyn Error>> {
         }
     }
     Ok(squares.to_string())
+}
+
+fn part2(map: &str) -> Result<String, Box<dyn Error>> {
+    let mut trees = HashSet::new();
+    for (row, line) in map.lines().enumerate() {
+        for (col, tile) in line.bytes().enumerate() {
+            if tile == b'#' {
+                trees.insert((row as i64, col as i64));
+            }
+        }
+    }
+
+    let mut directed_edges = 0;
+    for &(a_row, a_col) in &trees {
+        for &(b_row, b_col) in &trees {
+            if (a_row, a_col) == (b_row, b_col) {
+                continue;
+            }
+            let (turned_row, turned_col) = (a_col - b_col, b_row - a_row);
+            if trees.contains(&(b_row + turned_row, b_col + turned_col))
+                && trees.contains(&(a_row + turned_row, a_col + turned_col))
+            {
+                directed_edges += 1;
+            }
+        }
+    }
+    Ok((directed_edges / 4).to_string())
 }
 
 #[cfg(test)]
@@ -63,5 +92,31 @@ mod tests {
     #[test]
     fn counts_every_size_in_a_full_forest() {
         assert_eq!(count("#####\n#####\n#####\n#####\n#####"), "30");
+    }
+
+    #[test]
+    fn counts_rotated_squares() {
+        assert_eq!(part2("#...#\n.....\n.....\n.....\n#...#").unwrap(), "1");
+        assert_eq!(part2(".#...\n....#\n.....\n#....\n...#.").unwrap(), "1");
+        assert_eq!(part2("..#..\n.....\n#...#\n.....\n..#..").unwrap(), "1");
+        assert_eq!(
+            part2("....#..\n.......\n#......\n.......\n......#\n.......\n..#....").unwrap(),
+            "1"
+        );
+    }
+
+    #[test]
+    fn counts_every_size_and_angle() {
+        assert_eq!(
+            part2("#..#..#\n.......\n.......\n#..#..#\n.......\n.......\n#..#..#").unwrap(),
+            "6"
+        );
+        assert_eq!(
+            part2("..#....\n....#..\n.#....#\n...#...\n#....#.\n..#....\n....#..").unwrap(),
+            "6"
+        );
+        assert_eq!(part2("#.###\n.##.#\n##.##\n.#.#.\n.##.#").unwrap(), "5");
+        let full = ["#######"; 7].join("\n");
+        assert_eq!(part2(&full).unwrap(), "196");
     }
 }

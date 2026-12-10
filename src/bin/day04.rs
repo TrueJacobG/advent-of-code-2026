@@ -4,6 +4,7 @@ use std::error::Error;
 fn main() -> Result<(), Box<dyn Error>> {
     let input = read_input(4, 1)?;
     println!("Part 1: {}", part1(&input)?);
+    println!("Part 2: {}", part2(&input)?);
     Ok(())
 }
 
@@ -37,6 +38,11 @@ fn repeats_every(barcode: &[u8], length: usize) -> bool {
     true
 }
 
+fn part2(input: &str) -> Result<String, Box<dyn Error>> {
+    let barcode: Vec<u8> = input.lines().flat_map(|line| line.trim().bytes()).collect();
+    Ok(shortest_instructions(&barcode).to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -50,5 +56,11 @@ mod tests {
     #[test]
     fn needs_the_whole_barcode_when_nothing_repeats() {
         assert_eq!(part1("roygbv").unwrap(), "6");
+    }
+
+    #[test]
+    fn joins_the_lines_into_one_barcode() {
+        let input = "rro??\n?g\n?g???\n??r?????\n??g?\n??\nyy?v?o\n???v\nb?g??\n?y??v?or\n????r?o\n??\n?????\n?r??v?r\n";
+        assert_eq!(part2(input).unwrap(), "16");
     }
 }

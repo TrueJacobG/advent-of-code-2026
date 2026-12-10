@@ -28,6 +28,7 @@ type Board = Vec<Vec<Option<u8>>>;
 fn main() -> Result<(), Box<dyn Error>> {
     let input = read_input(9, 1)?;
     println!("Part 1: {}", part1(&input)?);
+    println!("Part 2: {}", part2(&input)?);
     Ok(())
 }
 
@@ -119,6 +120,252 @@ fn print_time(board: &Board) -> u64 {
     total
 }
 
+fn part2(input: &str) -> Result<String, Box<dyn Error>> {
+    let circuit = Circuit::parse(input)?
+        .solve()
+        .ok_or("the traces cannot form a single loop")?;
+    Ok(circuit.print_time().to_string())
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Wire {
+    Unknown,
+    On,
+    Off,
+}
+
+struct Contradiction;
+
+#[derive(Clone)]
+struct Circuit {
+    width: usize,
+    height: usize,
+    open: Vec<bool>,
+    wires: Vec<Wire>,
+    path_end: Vec<usize>,
+    wires_on: usize,
+    open_tiles: usize,
+}
+
+impl Circuit {
+    fn parse(input: &str) -> Result<Circuit, Box<dyn Error>> {
+        let board = parse_board(input)?;
+        let height = board.len();
+        let width = board.first().map_or(0, Vec::len);
+        if board.iter().any(|row| row.len() != width) {
+            return Err("rows have different lengths".into());
+        }
+
+        let open: Vec<bool> = board.iter().flatten().map(Option::is_some).collect();
+        let mut circuit = Circuit {
+            width,
+            height,
+            open_tiles: open.iter().filter(|&&o| o).count(),
+            open,
+            wires: vec![Wire::Unknown; 2 * width * height],
+            path_end: (0..width * height).collect(),
+            wires_on: 0,
+        };
+
+        let invalid = || "the board contradicts itself";
+        for (tile, shapes) in board.iter().flatten().enumerate() {
+            let Some(shapes) = *shapes else { continue };
+            for &(direction, _, _, _) in &DIRECTIONS {
+                let leads_somewhere = circuit
+                    .neighbor(tile, direction)
+                    .is_some_and(|n| circuit.open[n]);
+                if !leads_somewhere {
+                    circuit.set_off(tile, direction).map_err(|_| invalid())?;
+                } else if shapes.count_ones() == 1 {
+                    if shapes_connecting(shapes, direction) != 0 {
+                        circuit.set_on(tile, direction).map_err(|_| invalid())?;
+                    } else {
+                        circuit.set_off(tile, direction).map_err(|_| invalid())?;
+                    }
+                }
+            }
+        }
+        Ok(circuit)
+    }
+
+    fn solve(mut self) -> Option<Circuit> {
+        loop {
+            self.propagate().ok()?;
+            if self.wires_on == self.open_tiles {
+                return Some(self);
+            }
+            let (tile, direction) = self.pick_guess()?;
+            let mut guess = self.clone();
+            if guess.set_on(tile, direction).is_ok()
+                && let Some(solved) = guess.solve()
+            {
+                return Some(solved);
+            }
+            self.set_off(tile, direction).ok()?;
+        }
+    }
+
+    fn propagate(&mut self) -> Result<(), Contradiction> {
+        let mut changed = true;
+        while changed {
+            changed = false;
+            for tile in 0..self.open.len() {
+                if !self.open[tile] {
+                    continue;
+                }
+                let on = self.count(tile, Wire::On);
+                let unknown = self.unknown_directions(tile);
+                if unknown.is_empty() {
+                    if on != 2 {
+                        return Err(Contradiction);
+                    }
+                    continue;
+                }
+                if on + unknown.len() < 2 {
+                    return Err(Contradiction);
+                }
+                if on == 2 {
+                    for direction in unknown {
+                        self.set_off(tile, direction)?;
+                    }
+                    changed = true;
+                } else if on + unknown.len() == 2 {
+                    for direction in unknown {
+                        self.set_on(tile, direction)?;
+                    }
+                    changed = true;
+                } else if on == 1 {
+                    for direction in unknown {
+                        if self.closes_loop_too_early(tile, direction) {
+                            self.set_off(tile, direction)?;
+                            changed = true;
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn pick_guess(&self) -> Option<(usize, u8)> {
+        let open_tiles = (0..self.open.len()).filter(|&tile| self.open[tile]);
+        let mut fallback = None;
+        for tile in open_tiles {
+            let Some(&direction) = self.unknown_directions(tile).first() else {
+                continue;
+            };
+            if self.count(tile, Wire::On) == 1 {
+                return Some((tile, direction));
+            }
+            fallback = fallback.or(Some((tile, direction)));
+        }
+        fallback
+    }
+
+    fn closes_loop_too_early(&self, tile: usize, direction: u8) -> bool {
+        let Some(next) = self.neighbor(tile, direction) else {
+            return false;
+        };
+        self.path_end[tile] == next && self.wires_on + 1 != self.open_tiles
+    }
+
+    fn set_on(&mut self, tile: usize, direction: u8) -> Result<(), Contradiction> {
+        let (Some(wire), Some(next)) = (self.wire(tile, direction), self.neighbor(tile, direction))
+        else {
+            return Err(Contradiction);
+        };
+        match self.wires[wire] {
+            Wire::On => return Ok(()),
+            Wire::Off => return Err(Contradiction),
+            Wire::Unknown => {}
+        }
+        if self.count(tile, Wire::On) >= 2 || self.count(next, Wire::On) >= 2 {
+            return Err(Contradiction);
+        }
+        if self.closes_loop_too_early(tile, direction) {
+            return Err(Contradiction);
+        }
+        let (tile_end, next_end) = (self.path_end[tile], self.path_end[next]);
+        self.path_end[tile_end] = next_end;
+        self.path_end[next_end] = tile_end;
+        self.wires[wire] = Wire::On;
+        self.wires_on += 1;
+        Ok(())
+    }
+
+    fn set_off(&mut self, tile: usize, direction: u8) -> Result<(), Contradiction> {
+        let Some(wire) = self.wire(tile, direction) else {
+            return Ok(());
+        };
+        match self.wires[wire] {
+            Wire::On => Err(Contradiction),
+            _ => {
+                self.wires[wire] = Wire::Off;
+                Ok(())
+            }
+        }
+    }
+
+    fn neighbor(&self, tile: usize, direction: u8) -> Option<usize> {
+        let (row, col) = (tile / self.width, tile % self.width);
+        let (row, col) = match direction {
+            UP => (row.checked_sub(1)?, col),
+            DOWN => (row + 1, col),
+            LEFT => (row, col.checked_sub(1)?),
+            _ => (row, col + 1),
+        };
+        (row < self.height && col < self.width).then_some(row * self.width + col)
+    }
+
+    fn wire(&self, tile: usize, direction: u8) -> Option<usize> {
+        let next = self.neighbor(tile, direction)?;
+        let vertical_wires = self.width * self.height;
+        Some(match direction {
+            UP => next,
+            DOWN => tile,
+            LEFT => vertical_wires + next,
+            _ => vertical_wires + tile,
+        })
+    }
+
+    fn state(&self, tile: usize, direction: u8) -> Wire {
+        self.wire(tile, direction)
+            .map_or(Wire::Off, |wire| self.wires[wire])
+    }
+
+    fn count(&self, tile: usize, state: Wire) -> usize {
+        DIRECTIONS
+            .iter()
+            .filter(|&&(direction, _, _, _)| self.state(tile, direction) == state)
+            .count()
+    }
+
+    fn unknown_directions(&self, tile: usize) -> Vec<u8> {
+        DIRECTIONS
+            .iter()
+            .map(|&(direction, _, _, _)| direction)
+            .filter(|&direction| self.state(tile, direction) == Wire::Unknown)
+            .collect()
+    }
+
+    fn print_time(&self) -> u64 {
+        let mut total = 0;
+        for tile in (0..self.open.len()).filter(|&tile| self.open[tile]) {
+            let connections = DIRECTIONS
+                .iter()
+                .map(|&(direction, _, _, _)| direction)
+                .filter(|&direction| self.state(tile, direction) == Wire::On)
+                .fold(0, |mask, direction| mask | direction);
+            let Some(&(_, _, base)) = SHAPES.iter().find(|&&(_, c, _)| c == connections) else {
+                continue;
+            };
+            let (row, col) = (tile / self.width, tile % self.width);
+            total += base * (1 + row as u64 + 1000 * col as u64);
+        }
+        total
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -152,5 +399,31 @@ L...#...-.
     #[test]
     fn rejects_an_unknown_tile() {
         assert!(part1("F-x").is_err());
+    }
+
+    #[test]
+    fn closes_the_first_board_into_one_loop() {
+        let board = "...#..\n......\nF...F.\nL..7..\n......\n...#..";
+        assert_eq!(part2(board).unwrap(), "662985");
+    }
+
+    #[test]
+    fn closes_the_larger_board_into_one_loop() {
+        let board = "..........
+.|.F..|...
+..|....-..
+...L.F-..J
+L...#...-.
+.....-...|
+..7#L..|..
+|.........
+..||..-.-.
+..........";
+        assert_eq!(part2(board).unwrap(), "2663193");
+    }
+
+    #[test]
+    fn fails_when_no_single_loop_exists() {
+        assert!(part2("...\n.#.").is_err());
     }
 }

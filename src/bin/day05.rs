@@ -4,6 +4,7 @@ use std::error::Error;
 use std::collections::HashSet;
 
 const MAX_PRESSES: usize = 3;
+const MAX_SCREEN_VALUE: u64 = 9999;
 
 enum Button {
     Append(u64),
@@ -17,31 +18,43 @@ enum Button {
 fn main() -> Result<(), Box<dyn Error>> {
     let input = read_input(5, 1)?;
     println!("Part 1: {}", part1(&input)?);
+    println!("Part 2: {}", part2(&input)?);
     Ok(())
 }
 
 fn part1(input: &str) -> Result<String, Box<dyn Error>> {
-    let buttons = input
-        .split_whitespace()
-        .map(parse_button)
-        .collect::<Result<Vec<_>, _>>()?;
+    let buttons = parse_buttons(input)?;
 
+    Ok(reachable_sum(&buttons, MAX_PRESSES, u64::MAX).to_string())
+}
+
+fn part2(input: &str) -> Result<String, Box<dyn Error>> {
+    let buttons = parse_buttons(input)?;
+    Ok(reachable_sum(&buttons, usize::MAX, MAX_SCREEN_VALUE).to_string())
+}
+
+fn parse_buttons(input: &str) -> Result<Vec<Button>, Box<dyn Error>> {
+    input.split_whitespace().map(parse_button).collect()
+}
+
+fn reachable_sum(buttons: &[Button], max_presses: usize, max_value: u64) -> u64 {
     let mut seen = HashSet::from([0]);
     let mut frontier = vec![0];
-    for _ in 0..MAX_PRESSES {
+    let mut presses = 0;
+    while !frontier.is_empty() && presses < max_presses {
         let mut next = Vec::new();
         for &value in &frontier {
-            for button in &buttons {
+            for button in buttons {
                 let result = press(value, button);
-                if seen.insert(result) {
+                if result <= max_value && seen.insert(result) {
                     next.push(result);
                 }
             }
         }
         frontier = next;
+        presses += 1;
     }
-
-    Ok(seen.iter().sum::<u64>().to_string())
+    seen.iter().sum()
 }
 
 fn parse_button(token: &str) -> Result<Button, Box<dyn Error>> {
@@ -127,5 +140,13 @@ mod tests {
     #[test]
     fn rejects_an_unknown_button() {
         assert!(part1("[9] [sqrt]").is_err());
+    }
+
+    #[test]
+    fn sums_everything_reachable_on_a_four_digit_screen() {
+        assert_eq!(
+            part2("[9] [*9] [/2] [1->9] [oct] [bksp]").unwrap(),
+            "35332647"
+        );
     }
 }
