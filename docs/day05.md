@@ -1,6 +1,7 @@
 # Day 5
 
 ## Part 1
+
 Every display value is a node. Every button is an edge. BFS from 0, 3 layers deep.
 
 Own example, buttons `[1] [*2] [bksp]`:
@@ -22,6 +23,7 @@ Layer 0: `0`. Layer 1: `1`. Layer 2: `11 2`. Layer 3: `111 22 21 4`. Sum of all 
 - `frontier`: values found in the last layer, only those get expanded
 
 ## Part 2
+
 No press limit, screen max 4 digits.
 
 - a press that goes over 9999 does nothing, same value, already seen
@@ -35,6 +37,7 @@ part 2  reachable_sum(buttons, usize::MAX, 9999)
 ```
 
 ## Rust
+
 - `enum Button` + `match` in `press`, one arm per button kind
 - `Button::Append(n) if value == 0`, a match guard
 - `digits_to_number` folds the digit string, so no `parse().unwrap()`

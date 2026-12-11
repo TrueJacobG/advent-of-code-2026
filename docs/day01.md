@@ -1,6 +1,7 @@
 # Day 1
 
 ## Part 1
+
 Count each ID. Take the 3 most common. Multiply.
 
 ```mermaid
@@ -14,9 +15,11 @@ flowchart LR
 - tie on count: smaller ID first, so the answer is stable
 
 ## Part 2
+
 Same counts, sorted ascending. First 3 again.
 
 ## Rust
+
 - `*counts.entry(id).or_insert(0) += 1`
 - `sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)))`, compare count, then ID
 - `.take(3).product()`

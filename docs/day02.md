@@ -1,6 +1,7 @@
 # Day 2
 
 ## Part 1
+
 The track is a loop of 6 colors. Each instruction: go to the next waypoint of that color.
 
 ```mermaid
@@ -18,6 +19,7 @@ steps == 0  ->  6   (same color = full lap)
 `r -> b` = 4, `b -> b` = 6, `v -> b` = 5. Add them up.
 
 ## Part 2
+
 Same letters, any order. Each move: take the color that goes furthest.
 
 ```mermaid
@@ -32,8 +34,9 @@ flowchart TD
 From one spot the 6 colors are at distances 1..6, all different, so there is never a tie.
 
 ## Rust
+
 - `TRACK.find(color)` gives the index, `ok_or(...)?` for unknown letters
 - `max_by_key(|&c| distance(position, c))`
 - `while let Some(target) = ...` loops until no letter is left
 
-O(n * 6).
+O(n \* 6).

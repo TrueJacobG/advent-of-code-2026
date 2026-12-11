@@ -9,6 +9,7 @@ P is between A and B 2P - A - B = (0, 0)
 ```
 
 ## Why not just follow the chain
+
 Part 1 could, `SHOVEL` only depends on known places. Part 2 can't: `X` sits in a loop.
 
 ```mermaid
@@ -26,6 +27,7 @@ B = (A + C) / 2,  C = B + 4   ->   B = 4,  C = 8,  X = 9
 ```
 
 ## Both parts: one linear system
+
 - one column per place, two extra columns for the `x` and `y` results
 - one row per line
 
@@ -38,6 +40,7 @@ offset  0   0  -1   1  |  1  0
 ```
 
 Gauss-Jordan:
+
 - per column pick the row with the biggest value, the pivot
 - divide the row so the pivot is 1
 - subtract it from every other row, the column becomes 0 elsewhere
@@ -49,6 +52,7 @@ Some places never get pinned down, undefined names. Check: the target's row must
 ~800 lines x ~900 places, dense `f64`, fast enough.
 
 ## Rust
+
 - `struct Equation { terms: Vec<(String, f64)>, equals: (f64, f64) }`
 - `total_cmp` to compare `f64`, plain `cmp` doesn't exist for floats
 - `matrix.swap(a, b)` swaps rows

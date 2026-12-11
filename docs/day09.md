@@ -12,6 +12,7 @@ F  = 0b000100, known
 ```
 
 ## Part 1
+
 Look at each side of a `.`:
 
 ```mermaid
@@ -30,9 +31,11 @@ Repeat over the whole board until nothing changes. Tiles down to 1 bit are known
 ```
 
 ## Part 2
+
 Every tile must be on one single loop. Bits per tile aren't enough, so think in wires between tiles: `On`, `Off`, `Unknown`.
 
 Rules per open tile:
+
 - 2 wires `On` -> the rest `Off`
 - exactly 2 wires not `Off` -> both `On`
 - 1 wire `On`, and a wire would close a loop too early -> `Off`
@@ -61,6 +64,7 @@ flowchart TD
 ```
 
 ## Rust
+
 - bitmask: `shapes & bit != 0`, `count_ones()`, `trailing_zeros()`
 - `#[derive(Clone)]` on `Circuit`, a guess works on a copy, the original stays clean
 - `struct Contradiction` + `Result<(), Contradiction>`, `?` bails out of a bad guess

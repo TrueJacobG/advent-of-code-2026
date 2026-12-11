@@ -1,6 +1,7 @@
 # Day 3
 
 ## Part 1
+
 Count squares with a tree on every corner. Axis aligned only.
 
 Every tree is a top left corner. Try every side length, check the other 3.
@@ -12,9 +13,10 @@ A . . B      A = (r, c)
 C . . D      D = (r + s, c + s)
 ```
 
-O(trees * size).
+O(trees \* size).
 
 ## Part 2
+
 Rotated squares count too.
 
 Take any two trees A, B as one edge. Turn the edge 90° to get the other two corners.
@@ -42,6 +44,7 @@ Every square is found 4 times, once per edge going the same way round. So divide
 1332 trees -> 1.7M pairs, fast enough.
 
 ## Rust
+
 - `HashSet<(i64, i64)>` for O(1) "is there a tree here"
 - `i64`, not `usize`, because turned points can go negative
 - `grid.get(row).and_then(|r| r.get(col))`, out of range is just `None`

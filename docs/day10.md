@@ -3,6 +3,7 @@
 Every robot sits in its own walled compartment with 1 shelter. Robots never meet.
 
 ## Part 1
+
 Robots move one by one. Total = sum of each robot's moves.
 
 1. BFS from each robot -> distance to every shelter
@@ -25,13 +26,15 @@ flowchart LR
 ```
 
 ## Part 2
+
 One instruction moves all robots. Robot into a wall = stays.
 
 State = position of every robot. Goal = all on a shelter at once.
 
 Plain BFS dies: 12 robots x 17 cells = 17^12 states.
 
-A* instead:
+A\* instead:
+
 - `g` = instructions so far
 - `h` = guess of what's left, never too high
 - always expand the lowest `g + h`
@@ -48,6 +51,7 @@ All robots sheltered means every pair is sheltered too, so `h` never overshoots.
 Runs in under a second.
 
 ## Rust
+
 - `BinaryHeap<Reverse<(f, g, robots)>>`, `Reverse` turns the max heap into a min heap
 - `encode`/`decode`: positions <-> one number, mixed radix like base 17
 - `came_from` + `first_from`: reverse edges in two flat `Vec`s, cheap backwards BFS

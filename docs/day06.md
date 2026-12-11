@@ -1,6 +1,7 @@
 # Day 6
 
 ## Part 1
+
 The input is just a graph. Rebuild the grid from it.
 
 ```mermaid
@@ -30,6 +31,7 @@ r = a - c
 Middle light = the one at `(side / 2, side / 2)`. Here: `5`.
 
 ## Part 2
+
 Lights 1, 2, 3 have fixed world coordinates. Find where light 2026 lands.
 
 Rotation, flip and scale are all one linear map `M`:
@@ -54,6 +56,7 @@ world   = w1 + (along_u * (w2 - w1) + along_v * (w3 - w1)) / det
 Division at the very end, so it stays in integers. Not divisible = error.
 
 ## Rust
+
 - `type Graph = HashMap<u32, HashSet<u32>>`, set so an edge listed twice counts once
 - `let [(id1, w1), (id2, w2), (id3, w3)] = anchors else { ... }`, slice pattern
 - `Entry::Vacant(slot)` = insert only if not visited, one lookup

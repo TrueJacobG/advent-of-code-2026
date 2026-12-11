@@ -1,6 +1,7 @@
 # Day 11
 
 ## Part 1
+
 Run it. One register, two instructions, optional condition.
 
 ```rust
@@ -9,6 +10,7 @@ enum Condition { Always, Below(i64), Above(i64) }
 ```
 
 ## Part 2
+
 Which starting values end at 2026? Run it backwards.
 
 Keep a set of values as ranges. Start: `[2026, 2026]`. For each line, bottom to top:
@@ -41,9 +43,11 @@ before     [-10, -10] [10, 10]
 Answer = sum of range sizes.
 
 ## Why not forward
+
 Forward, every condition splits a range in two. 190 lines -> it doubles and never ends. Backwards, ranges merge, max ~95k.
 
 ## Rust
+
 - `type Range = (i64, i64)`
 - `(low <= high).then_some((low, high))` -> `Option`
 - `merged.last_mut()` + match guard to extend the last range
