@@ -2,6 +2,7 @@ use advent_of_code_2026::read_input;
 use std::error::Error;
 
 const ITEM: i64 = 2026;
+type Range = (i64, i64);
 
 enum Operation {
     Add(i64),
@@ -17,13 +18,13 @@ enum Condition {
 fn main() -> Result<(), Box<dyn Error>> {
     let input = read_input(11, 1)?;
     println!("Part 1: {}", part1(&input)?);
+    println!("Part 2: {}", part2(&input)?);
     Ok(())
 }
 
 fn part1(input: &str) -> Result<String, Box<dyn Error>> {
     let mut acc = ITEM;
-    for line in input.lines() {
-        let (operation, condition) = parse_line(line)?;
+    for (operation, condition) in parse_program(input)? {
         let runs = match condition {
             Condition::Always => true,
             Condition::Below(limit) => acc < limit,
@@ -37,6 +38,57 @@ fn part1(input: &str) -> Result<String, Box<dyn Error>> {
         }
     }
     Ok(acc.to_string())
+}
+
+fn part2(input: &str) -> Result<String, Box<dyn Error>> {
+    let mut targets: Vec<Range> = vec![(ITEM, ITEM)];
+    for (operation, condition) in parse_program(input)?.iter().rev() {
+        let (runs_when, skips_when) = match condition {
+            Condition::Always => ((i64::MIN, i64::MAX), None),
+            Condition::Below(limit) => ((i64::MIN, limit - 1), Some((*limit, i64::MAX))),
+            Condition::Above(limit) => ((limit + 1, i64::MAX), Some((i64::MIN, *limit))),
+        };
+        let mut before = Vec::new();
+        for &target in &targets {
+            before.extend(overlap(undo(operation, target), runs_when));
+            if let Some(skips_when) = skips_when {
+                before.extend(overlap(target, skips_when));
+            }
+        }
+        targets = merge(before);
+    }
+
+    let count: i64 = targets.iter().map(|(low, high)| high - low + 1).sum();
+    Ok(count.to_string())
+}
+
+fn undo(operation: &Operation, (low, high): Range) -> Range {
+    match operation {
+        Operation::Add(x) => (low - x, high - x),
+        Operation::SubtractFrom(x) => (x - high, x - low),
+    }
+}
+
+fn overlap(a: Range, b: Range) -> Option<Range> {
+    let low = a.0.max(b.0);
+    let high = a.1.min(b.1);
+    (low <= high).then_some((low, high))
+}
+
+fn merge(mut ranges: Vec<Range>) -> Vec<Range> {
+    ranges.sort_unstable();
+    let mut merged: Vec<Range> = Vec::new();
+    for (low, high) in ranges {
+        match merged.last_mut() {
+            Some(last) if low <= last.1 + 1 => last.1 = last.1.max(high),
+            _ => merged.push((low, high)),
+        }
+    }
+    merged
+}
+
+fn parse_program(input: &str) -> Result<Vec<(Operation, Condition)>, Box<dyn Error>> {
+    input.lines().map(parse_line).collect()
 }
 
 fn parse_line(line: &str) -> Result<(Operation, Condition), Box<dyn Error>> {
@@ -101,5 +153,24 @@ acc = acc + -359
     #[test]
     fn rejects_an_unknown_instruction() {
         assert!(part1("acc = acc * 2").is_err());
+    }
+
+    #[test]
+    fn counts_every_location_that_produces_item_2026() {
+        assert_eq!(part2(EXAMPLE).unwrap(), "40");
+    }
+
+    #[test]
+    fn counts_both_sides_of_a_mirror() {
+        let program = "acc = 0 - acc if acc < 0\nacc = acc + 2016";
+        assert_eq!(part2(program).unwrap(), "2");
+    }
+
+    #[test]
+    fn finds_nothing_when_2026_is_out_of_reach() {
+        assert_eq!(
+            part2("acc = 0 - acc if acc < 0\nacc = acc + 3000").unwrap(),
+            "0"
+        );
     }
 }
